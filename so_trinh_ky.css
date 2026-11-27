@@ -1563,3 +1563,19 @@ html[data-theme="dark"] #whatsNewBtn > .ti-sparkles { color: #FFC83D; }
 .wn-ed-item textarea { resize: vertical; min-height: 52px; }
 .wn-ed-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 640px) { .wn-card-h { flex-direction: column; } }
+
+/* ═══════════════════════════════════════════════════════════════
+   v7.7
+   ═══════════════════════════════════════════════════════════════ */
+/* Tab Cấu hình: cột trái = quy tắc thời gian trả + Lãnh đạo */
+.cfg-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* Theme tối: giữ logo màu gốc, bỏ tấm nền sáng – logo nằm thẳng trên nền tối */
+html[data-theme="dark"] .logo-container img { background: none; padding: 2px 0; }
+
+/* Tiêu đề dài "…VÀ ĐÓNG DẤU": khi header không đủ rộng để canh giữa trang, tiêu đề nằm giữa
+   khoảng trống từ logo tới cụm nút (không bao giờ đè lên nút) và tự nhỏ lại theo bề rộng. */
+@container hdr (max-width: 1880px) {
+  .header .logo { position: static; transform: none; flex: 1; min-width: 0; justify-content: center;
+    margin: 0 16px 0 190px; font-size: clamp(15px, 1.75cqi, 25px); white-space: nowrap; }
+}

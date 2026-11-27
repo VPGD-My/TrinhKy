@@ -1,5 +1,5 @@
 {
-  "name": "Sổ trình ký",
+  "name": "Đăng ký hồ sơ trình ký và đóng dấu",
   "short_name": "Trình ký",
   "start_url": "../../",
   "scope": "../../",
@@ -7,7 +7,15 @@
   "background_color": "#FFFFFF",
   "theme_color": "#119303",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
   ]
 }

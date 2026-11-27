@@ -34,7 +34,7 @@
     })();
   </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-  <link rel="stylesheet" href="so_trinh_ky.css?v=7">
+  <link rel="stylesheet" href="so_trinh_ky.css?v=7.7">
   <!-- v7.5: icon trang -->
   <link rel="icon" href="01.HinhAnh/icon/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="01.HinhAnh/icon/favicon.ico" sizes="any">
@@ -53,7 +53,7 @@
   <div class="header">
 
     <div class="logo">
-      ĐĂNG KÝ HỒ SƠ TRÌNH KÝ
+      ĐĂNG KÝ HỒ SƠ TRÌNH KÝ VÀ ĐÓNG DẤU
     </div>
 
     <div class="header-right">
@@ -160,6 +160,8 @@
         <span id="cfgLdNote" style="font-size:12px;color:var(--text3)"></span>
       </div>
       <div class="config-wrap">
+        <!-- v7.7: cột trái = quy tắc thời gian trả + danh sách lãnh đạo (không phải cuộn xuống) -->
+        <div class="cfg-col">
         <div class="card-box">
           <div class="card-box-header">
             <h3><i class="ti ti-clock" style="font-size:15px;color:var(--blue)"></i>Quy tắc thời gian trả hồ sơ – <span id="cfgLdName1"></span></h3>
@@ -181,6 +183,25 @@
               style="font-size:13px;flex-shrink:0;margin-top:1px"></i>Ngày làm việc: Thứ 2 – Thứ 6, trừ các ngày công
             tác / lễ ở danh sách bên phải (ngày riêng của lãnh đạo này và ngày chung).</div>
         </div>
+
+        <!-- v5: chỉ Trợ lý TGĐ – danh sách lãnh đạo (v6: bỏ mật khẩu trợ lý theo lãnh đạo) -->
+        <div class="card-box" id="leaderCard" style="display:none">
+          <div class="card-box-header">
+            <h3><i class="ti ti-users" style="font-size:15px;color:var(--violet)"></i>Lãnh đạo</h3>
+            <button class="btn btn-sm" onclick="openLeaderModal(null)"><i class="ti ti-plus"></i>Thêm lãnh đạo</button>
+          </div>
+          <table class="cfg-table ld-table">
+            <thead>
+              <tr><th>Mã</th><th>Tên</th><th>Nhãn</th><th>Trợ lý</th><th></th></tr>
+            </thead>
+            <tbody id="leaderBody"></tbody>
+          </table>
+          <div class="cfg-info"><i class="ti ti-info-circle" style="font-size:13px;flex-shrink:0;margin-top:1px"></i>
+            <span>Trợ lý của từng lãnh đạo được gán ở tab <b>Người dùng</b> (vai trò Trợ lý, chọn lãnh đạo). Một lãnh đạo có thể có nhiều trợ lý.
+            Trợ lý TGĐ quản lý danh sách này và các ngày nghỉ chung (lễ, Tết).</span></div>
+        </div>
+        </div>
+
         <div class="card-box">
           <div class="card-box-header">
             <h3><i class="ti ti-calendar-off" style="font-size:15px;color:var(--amber-text)"></i>Ngày công tác / Nghỉ lễ – <span id="cfgLdName2"></span></h3>
@@ -217,23 +238,6 @@
             </div>
           </div>
           <div id="offDayList"></div>
-        </div>
-
-        <!-- v5: chỉ Trợ lý TGĐ – danh sách lãnh đạo (v6: bỏ mật khẩu trợ lý theo lãnh đạo) -->
-        <div class="card-box wide" id="leaderCard" style="display:none">
-          <div class="card-box-header">
-            <h3><i class="ti ti-users" style="font-size:15px;color:var(--violet)"></i>Lãnh đạo</h3>
-            <button class="btn btn-sm" onclick="openLeaderModal(null)"><i class="ti ti-plus"></i>Thêm lãnh đạo</button>
-          </div>
-          <table class="cfg-table ld-table">
-            <thead>
-              <tr><th>Mã</th><th>Tên</th><th>Nhãn</th><th>Trợ lý</th><th></th></tr>
-            </thead>
-            <tbody id="leaderBody"></tbody>
-          </table>
-          <div class="cfg-info"><i class="ti ti-info-circle" style="font-size:13px;flex-shrink:0;margin-top:1px"></i>
-            Trợ lý của từng lãnh đạo được gán ở tab <b>Người dùng</b> (vai trò Trợ lý, chọn lãnh đạo). Một lãnh đạo có thể có nhiều trợ lý.
-            Trợ lý TGĐ quản lý danh sách này và các ngày nghỉ chung (lễ, Tết).</div>
         </div>
 
       </div>
@@ -282,11 +286,13 @@
         <div class="toolbar-left">
           <div class="search-box"><i class="ti ti-search" style="font-size:14px;color:var(--text3)"></i><input type="text"
               placeholder="Tìm tên đăng nhập, họ tên..." id="userSearch" oninput="renderUsers()"></div>
+          <!-- v7.7: lọc đúng theo cột Trạng thái; số lượng cập nhật trong renderUsers() -->
           <select class="filter" id="userFilter" onchange="renderUsers()">
-            <option value="">Đang hoạt động</option>
-            <option value="tro_ly">Chỉ trợ lý</option>
+            <option value="">Tất cả</option>
+            <option value="hoat_dong">Hoạt động</option>
+            <option value="cho_doi">Chờ đổi MK</option>
             <option value="khoa">Đã khóa</option>
-            <option value="all">Tất cả</option>
+            <option value="tro_ly">Chỉ trợ lý</option>
           </select>
           <span id="userCount" style="font-size:12px;color:var(--text3)"></span>
         </div>
@@ -315,7 +321,7 @@
   <div class="login-bg" id="loginScreen">
     <form class="login-box" onsubmit="event.preventDefault(); doLogin();" autocomplete="on">
       <img src="01.HinhAnh/Logo DTR 2024.png" alt="Logo" class="login-logo">
-      <h1>Sổ trình ký</h1>
+      <h1>Đăng ký hồ sơ trình ký và đóng dấu</h1>
       <p class="login-sub">Đăng nhập bằng tài khoản email công ty</p>
       <label for="loginUser">Tên đăng nhập</label>
       <div class="login-user">
@@ -991,20 +997,20 @@
     //    Trợ lý TGĐ xem lại, sửa rồi bấm Phát hành. Không cần sửa nội dung trong code nếu soạn trên app.
     //  Cần chạy db/v7.6_thong_bao_tinh_nang.sql một lần.
     // ════════════════════════════════════════════════════════
-    const APP_VERSION = '7.6', APP_DATE = '19/11/2026';
-    const WN_SUB = 'Có hướng dẫn sử dụng ngay trong ứng dụng.';
+    const APP_VERSION = '7.7', APP_DATE = '27/11/2026';
+    const WN_SUB = 'Tên mới, biểu tượng mới và vài chỉnh sửa cho gọn mắt.';
     // doi: ai thấy mục này – tat_ca (mặc định) | tro_ly | tro_ly_tgd | dong_dau; tag: nhãn nhỏ sau tiêu đề
     const WHATS_NEW = [
-      { icon: 'ti-book-2', c: 'c3', title: 'Chip Hướng dẫn trên thanh tiêu đề',
-        text: 'Từng bước có hình chụp, kèm video và nút Xuất PDF để lưu thành file.' },
-      { icon: 'ti-user-question', c: 'c1', title: 'Thẻ Chưa có người nhận',
-        text: 'Hồ sơ đã ký nhưng chưa ai nhận lại. Bấm thẻ để lọc danh sách.' },
-      { icon: 'ti-alert-circle', c: 'c2', title: 'Quên mật khẩu',
-        text: 'Liên hệ Trợ lý PTGĐ hoặc Trợ lý TGĐ để được cấp lại mật khẩu tạm.' },
-      { icon: 'ti-layout-navbar', c: 'c4', title: 'Thanh tiêu đề gọn hơn',
-        text: 'Màn hình hẹp thì Đổi mật khẩu, Có gì mới, Đăng xuất chỉ còn biểu tượng; rê chuột để xem tên.' },
-      { icon: 'ti-bell', c: 'c4', title: 'Soạn thông báo ngay trên app', doi: 'tro_ly_tgd',
-        text: 'Soạn mới, sửa, phát hành, xóa thông báo; các thông báo cũ vẫn lưu để xem lại.' },
+      { icon: 'ti-sparkles', c: 'c3', title: 'Tên mới: Đăng ký hồ sơ trình ký và đóng dấu',
+        text: 'Tên trên thanh tiêu đề và trên tab trình duyệt nay gồm cả đóng dấu.' },
+      { icon: 'ti-file-check', c: 'c2', title: 'Biểu tượng mới',
+        text: 'Hồ sơ, cây bút và con mộc. Ai đã thêm ra màn hình điện thoại thì xóa và thêm lại để thấy biểu tượng mới.' },
+      { icon: 'ti-layout-navbar', c: 'c4', title: 'Theme tối gọn hơn',
+        text: 'Logo nằm thẳng trên nền tối, không còn tấm nền sáng.' },
+      { icon: 'ti-settings', c: 'c1', title: 'Danh sách Lãnh đạo nằm ngay dưới quy tắc thời gian trả', doi: 'tro_ly_tgd',
+        text: 'Tab Cấu hình & Ngày nghỉ: mở tab là thấy, không phải cuộn xuống.' },
+      { icon: 'ti-users', c: 'c1', title: 'Lọc người dùng theo đúng trạng thái', doi: 'tro_ly',
+        text: 'Tab Người dùng: Hoạt động, Chờ đổi MK, Đã khóa, Chỉ trợ lý, kèm số lượng.' },
     ];
     const WN_DOI = {
       tat_ca:     ['Tất cả', () => true],
@@ -3230,10 +3236,16 @@
     function renderUsers() {
       const q = (document.getElementById('userSearch').value || '').toLowerCase().trim();
       const f = document.getElementById('userFilter').value;
+      // v7.7: mỗi lựa chọn khớp đúng nhãn ở cột Trạng thái, kèm số lượng
+      const uSt = u => u.deleted_at ? 'khoa' : u.phai_doi_mat_khau ? 'cho_doi' : 'hoat_dong';
+      const UF = { '': ['Tất cả', () => true], hoat_dong: ['Hoạt động', u => uSt(u) === 'hoat_dong'],
+        cho_doi: ['Chờ đổi MK', u => uSt(u) === 'cho_doi'], khoa: ['Đã khóa', u => uSt(u) === 'khoa'],
+        tro_ly: ['Chỉ trợ lý', u => !u.deleted_at && u.vai_tro === 'tro_ly'] };
+      [...document.getElementById('userFilter').options].forEach(o => {
+        const d = UF[o.value]; if (d) o.textContent = `${d[0]} (${users.filter(d[1]).length})`;
+      });
       const rows = users.filter(u => {
-        if (f === '' && u.deleted_at) return false;
-        if (f === 'khoa' && !u.deleted_at) return false;
-        if (f === 'tro_ly' && (u.deleted_at || u.vai_tro !== 'tro_ly')) return false;
+        if (!(UF[f] || UF[''])[1](u)) return false;
         return !q || (u.ten_dang_nhap + ' ' + u.ho_ten + ' ' + u.email + ' ' + userDept(u)).toLowerCase().includes(q);
       });
       document.getElementById('userCount').textContent = `${rows.length} / ${users.length} tài khoản`;
