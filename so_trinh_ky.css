@@ -1579,3 +1579,48 @@ html[data-theme="dark"] .logo-container img { background: none; padding: 2px 0; 
   .header .logo { position: static; transform: none; flex: 1; min-width: 0; justify-content: center;
     margin: 0 16px 0 190px; font-size: clamp(15px, 1.75cqi, 25px); white-space: nowrap; }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   v7.8 – THEME XANH LÁ CÔNG TY (DTRG)
+   Màu nhấn (nút chính, tab đang chọn, tiêu đề, ô đang nhập, chip trợ lý…) chuyển từ xanh dương
+   sang xanh lá công ty #119303 / #0C6602. "Đang xử lý" vẫn giữ xanh dương để phân biệt với "Hoàn thành".
+   ═══════════════════════════════════════════════════════════════ */
+:root {
+  --blue:        #0C6602;   /* nền nút chính, tab đang chọn: chữ trắng đủ tương phản */
+  --blue-bg:     #E6F4E4;
+  --blue-text:   #0C6602;
+  --blue-line:   #A6D99F;
+  --title:       #119303;   /* tiêu đề lớn: xanh logo */
+  --hover-soft:  #F4FAF3;
+  --active-soft: #E6F4E4;
+  --info-bg:     #E6F1FB;   /* giữ xanh dương cho trạng thái Đang xử lý */
+  --info-text:   #0C447C;
+}
+html[data-theme="dark"] {
+  --blue:        #5CC74F;
+  --blue-bg:     #15301A;
+  --blue-text:   #A3E19B;
+  --blue-line:   #2E6B2A;
+  --title:       #6FD163;
+  --hover-soft:  #1C2E1F;
+  --active-soft: #22402A;
+  --info-bg:     #16283b;
+  --info-text:   #9DC8F2;
+}
+.btn-primary:hover { background: #0A5402; border-color: #0A5402; }
+html[data-theme="dark"] .btn-primary:hover { background: #7AD86E; border-color: #7AD86E; }
+.badge-processing, .gd-proc { background: var(--info-bg); color: var(--info-text); }
+/* Nút Xuất Excel (btn-success): nền xanh nhạt để không tranh với nút chính */
+.btn-success { background: var(--green-bg); color: var(--green-text); border-color: var(--green-line); }
+.btn-success:hover { background: color-mix(in srgb, var(--green-bg) 70%, var(--green-line)); color: var(--green-text); }
+/* Thanh cuộn: ẩn, chỉ hiện khi rê chuột vào vùng cuộn; màu theo theme (xanh lá) */
+:root { --scroll-thumb: color-mix(in srgb, var(--blue) 45%, transparent); }
+* { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+*:hover { scrollbar-color: var(--scroll-thumb) transparent; }
+@supports not (scrollbar-color: auto) {   /* Safari: dùng kiểu webkit */
+  ::-webkit-scrollbar { width: 9px; height: 9px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: transparent; border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
+  *:hover::-webkit-scrollbar-thumb { background-color: var(--scroll-thumb); }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--blue); }
+}

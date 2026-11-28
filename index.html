@@ -1005,6 +1005,8 @@
         text: 'Tên trên thanh tiêu đề và trên tab trình duyệt nay gồm cả đóng dấu.' },
       { icon: 'ti-file-check', c: 'c2', title: 'Biểu tượng mới',
         text: 'Hồ sơ, cây bút và con mộc. Ai đã thêm ra màn hình điện thoại thì xóa và thêm lại để thấy biểu tượng mới.' },
+      { icon: 'ti-sparkles', c: 'c3', title: 'Giao diện màu xanh lá công ty',
+        text: 'Nút chính, tab đang chọn, tiêu đề chuyển sang xanh lá Duy Tân. Đang xử lý vẫn giữ xanh dương cho dễ phân biệt.' },
       { icon: 'ti-layout-navbar', c: 'c4', title: 'Theme tối gọn hơn',
         text: 'Logo nằm thẳng trên nền tối, không còn tấm nền sáng.' },
       { icon: 'ti-settings', c: 'c1', title: 'Danh sách Lãnh đạo nằm ngay dưới quy tắc thời gian trả', doi: 'tro_ly_tgd',
@@ -1669,7 +1671,7 @@
       document.getElementById('statsBar').innerHTML =
         card('', 'Tổng hồ sơ', base.length, 'var(--text)') +
         card('pending', 'Chờ xác nhận', c('pending'), 'var(--amber-text)') +
-        card('processing', 'Đang xử lý', c('processing'), 'var(--blue)') +
+        card('processing', 'Đang xử lý', c('processing'), 'var(--info-text)') +
         card('done', 'Hoàn thành', c('done'), 'var(--green)') +
         card('rejected', 'Từ chối', c('rejected'), 'var(--red-text)') +
         // v7.6: hồ sơ đã ký nhưng chưa ghi người nhận lại
