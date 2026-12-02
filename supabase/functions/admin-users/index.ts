@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════
-//  Sổ trình ký v6 – Edge Function admin-users
+//  Sổ trình ký v7.9 – Edge Function admin-users (Teams qua Workflow webhook, bỏ Resend)
 //  Chỉ Trợ lý TGĐ (đang đăng nhập, chưa bị khóa) gọi được.
 //  action: create | update | reset_password | lock | unlock
 //  Dùng khóa service_role (biến môi trường có sẵn của Supabase), KHÔNG để trong index.html.
@@ -15,35 +15,66 @@ const CORS = {
 };
 const BAN_FOREVER = "876000h"; // ~100 năm
 
-// v6.1: gửi tên đăng nhập + mật khẩu tạm qua Teams.
-// Hàm gửi 1 email (Resend) tới hộp thư NOTIFY_MAILBOX, tiêu đề [TRINHKY-TAIKHOAN];
-// flow Power Automate "SoTrinhKy_TaiKhoan" đọc email, nhắn Teams cho người dùng rồi xóa email.
-// Dùng chung secret RESEND_API_KEY, NOTIFY_MAILBOX với hàm backup. Thêm secret:
-//   NOTIFY_FROM  = địa chỉ gửi đang dùng ở hàm backup / notify-teams (đã xác minh trên Resend)
-//   STK_APP_URL  = link trang Sổ trình ký (mặc định GitHub Pages bên dưới)
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-const NOTIFY_MAILBOX = Deno.env.get("NOTIFY_MAILBOX");
-const NOTIFY_FROM = Deno.env.get("NOTIFY_FROM");
+// v7.9: nhắn tên đăng nhập + mật khẩu tạm qua Teams, gửi thẳng tới Workflow Teams (bỏ Resend + email [TRINHKY-TAIKHOAN]).
+// Dùng chung công tắc với thông báo hồ sơ (bảng app_settings, đọc bằng service_role):
+//   teams_enabled = 'true'  ·  teams_webhook_url = link Workflow "When a Teams webhook request is received"
+// Body gửi đi: { to, card } – cùng dạng với thẻ hồ sơ nên dùng chung 1 Workflow.
+// Mật khẩu KHÔNG đi qua database / pg_net và không ghi vào nhật ký nào.
+// Secret còn dùng: STK_APP_URL = link trang Sổ trình ký (mặc định GitHub Pages bên dưới).
+//   RESEND_API_KEY / NOTIFY_FROM không còn dùng trong hàm này (hàm backup vẫn dùng RESEND_API_KEY, NOTIFY_MAILBOX).
 const APP_URL = Deno.env.get("STK_APP_URL") || "https://vpgd-my.github.io/TrinhKy/";
 
+function cardTaiKhoan(ho_ten: string, ten_dang_nhap: string, mat_khau: string, loai: "tao_moi" | "cap_lai") {
+  return {
+    type: "AdaptiveCard",
+    $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
+    version: "1.5",
+    body: [
+      {
+        type: "Container", style: "accent", bleed: true,
+        items: [{ type: "TextBlock", weight: "Bolder", size: "Medium", wrap: true,
+          text: loai === "tao_moi" ? "🔑 Tài khoản Sổ trình ký của bạn" : "🔑 Mật khẩu tạm mới – Sổ trình ký" }],
+      },
+      { type: "TextBlock", wrap: true, text: `Chào ${ho_ten},` },
+      {
+        type: "FactSet",
+        facts: [
+          { title: "👤 Tên đăng nhập", value: ten_dang_nhap },
+          { title: "🔒 Mật khẩu tạm", value: mat_khau },
+          { title: "🌐 Trang", value: `[${APP_URL}](${APP_URL})` },
+        ],
+      },
+      { type: "TextBlock", wrap: true, isSubtle: true, size: "Small",
+        text: "Lần đầu đăng nhập bạn phải đổi mật khẩu. Không chuyển tin này cho người khác." },
+    ],
+  };
+}
+
+// deno-lint-ignore no-explicit-any
+async function teamsConfig(admin: any): Promise<{ url: string | null; err: string | null }> {
+  const { data, error } = await admin.from("app_settings").select("key, value")
+    .in("key", ["teams_enabled", "teams_webhook_url"]).is("deleted_at", null);
+  if (error) return { url: null, err: "Không đọc được cấu hình Teams: " + error.message };
+  const m = Object.fromEntries((data || []).map((r: { key: string; value: string }) => [r.key, r.value]));
+  if (String(m.teams_enabled) !== "true") return { url: null, err: "Đang tắt thông báo Teams (teams_enabled)" };
+  const url = String(m.teams_webhook_url || "").trim();
+  if (!/^https:\/\//i.test(url)) return { url: null, err: "Chưa có link Workflow Teams (teams_webhook_url)" };
+  return { url, err: null };
+}
+
 // Trả về null nếu gửi được, hoặc thông báo lỗi
-async function guiTeams(to: string, ho_ten: string, ten_dang_nhap: string, mat_khau: string, loai: "tao_moi" | "cap_lai") {
-  if (!RESEND_API_KEY || !NOTIFY_MAILBOX || !NOTIFY_FROM) return "Chưa cấu hình secret RESEND_API_KEY / NOTIFY_MAILBOX / NOTIFY_FROM";
-  const payload = { to, ho_ten, ten_dang_nhap, mat_khau, loai, link: APP_URL };
+// deno-lint-ignore no-explicit-any
+async function guiTeams(admin: any, to: string, ho_ten: string, ten_dang_nhap: string, mat_khau: string, loai: "tao_moi" | "cap_lai") {
+  const cfg = await teamsConfig(admin);
+  if (cfg.err) return cfg.err;
   try {
-    const r = await fetch("https://api.resend.com/emails", {
+    const r = await fetch(cfg.url!, {
       method: "POST",
-      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: NOTIFY_FROM,
-        to: [NOTIFY_MAILBOX],
-        subject: `[TRINHKY-TAIKHOAN] ${ten_dang_nhap}`,
-        // mỗi trường một dòng: email dạng chữ bị ngắt dòng ở khoảng ~76 ký tự, JSON 1 dòng dài
-        // sẽ bị chèn xuống dòng vào giữa giá trị (VD họ tên "Phương\nPhương")
-        text: JSON.stringify(payload, null, 2),
-      }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ to, card: cardTaiKhoan(ho_ten, ten_dang_nhap, mat_khau, loai) }),
+      signal: AbortSignal.timeout(20000),
     });
-    if (!r.ok) return "Gửi Teams lỗi: " + (await r.text()).slice(0, 200);
+    if (!r.ok) return `Gửi Teams lỗi (HTTP ${r.status}): ` + (await r.text()).slice(0, 200);
     return null;
   } catch (e) {
     return "Gửi Teams lỗi: " + (e as Error).message;
@@ -188,7 +219,7 @@ Deno.serve(async (req) => {
       { field: "ho_ten", label: "Họ tên", old: null, new: ho_ten },
       { field: "vai_tro", label: "Vai trò", old: null, new: vai_tro },
     ]);
-    const teamsErr = body.gui_teams ? await guiTeams(email, ho_ten, ten, body.password, "tao_moi") : null;
+    const teamsErr = body.gui_teams ? await guiTeams(admin, email, ho_ten, ten, body.password, "tao_moi") : null;
     if (body.gui_teams) await log(created.user.id, email, "gui_mat_khau_teams", [], teamsErr || "Đã gửi tên đăng nhập + mật khẩu tạm qua Teams");
     // v6.2: chưa có trong employees thì thêm, để chọn được ở ô Người gửi. Đã có thì giữ nguyên, không ghi đè.
     const nhanVien = body.them_nhan_vien ? await themNhanVien(email, ho_ten, body.phong_ban) : null;
@@ -245,7 +276,7 @@ Deno.serve(async (req) => {
     if (error) return fail("Không đặt được mật khẩu: " + error.message);
     await admin.from("nguoi_dung").update({ phai_doi_mat_khau: true, updated_at: now, updated_by: actor }).eq("id", id);
     const warn = isSelf ? null : await revoke(id);
-    const teamsErr = body.gui_teams ? await guiTeams(u.email, u.ho_ten, u.ten_dang_nhap, body.password, "cap_lai") : null;
+    const teamsErr = body.gui_teams ? await guiTeams(admin, u.email, u.ho_ten, u.ten_dang_nhap, body.password, "cap_lai") : null;
     await log(id, u.email, "cap_lai_mat_khau", [], "Cấp lại mật khẩu tạm, bắt đổi ở lần đăng nhập sau" + (warn ? ". " + warn : "")
       + (body.gui_teams ? (teamsErr ? ". " + teamsErr : ". Đã gửi qua Teams") : ""));
     return json({ ok: true, warning: warn, teams: body.gui_teams ? (teamsErr ? "loi" : "da_gui") : null, teams_error: teamsErr });
