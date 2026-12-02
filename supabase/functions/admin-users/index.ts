@@ -24,28 +24,62 @@ const BAN_FOREVER = "876000h"; // ~100 năm
 //   RESEND_API_KEY / NOTIFY_FROM không còn dùng trong hàm này (hàm backup vẫn dùng RESEND_API_KEY, NOTIFY_MAILBOX).
 const APP_URL = Deno.env.get("STK_APP_URL") || "https://vpgd-my.github.io/TrinhKy/";
 
+// Thẻ giống thẻ của flow cũ SoTrinhKy_TaiKhoan: mật khẩu ẩn (••••), bấm "Hiện / ẩn mật khẩu" mới thấy.
 function cardTaiKhoan(ho_ten: string, ten_dang_nhap: string, mat_khau: string, loai: "tao_moi" | "cap_lai") {
+  const moi = loai === "tao_moi";
+  const dong = (nhan: string, items: unknown[]) => ({
+    type: "ColumnSet", spacing: "Small",
+    columns: [
+      { type: "Column", width: "130px", items: [{ type: "TextBlock", text: nhan, weight: "Bolder", wrap: true }] },
+      { type: "Column", width: "stretch", items },
+    ],
+  });
+  const buoc = (so: number, text: string) => ({
+    type: "ColumnSet", spacing: "Small",
+    columns: [
+      { type: "Column", width: "24px", items: [{ type: "TextBlock", text: `${so}.`, weight: "Bolder", color: "Good" }] },
+      { type: "Column", width: "stretch", items: [{ type: "TextBlock", text, wrap: true }] },
+    ],
+  });
   return {
     type: "AdaptiveCard",
     $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
     version: "1.5",
     body: [
       {
-        type: "Container", style: "accent", bleed: true,
-        items: [{ type: "TextBlock", weight: "Bolder", size: "Medium", wrap: true,
-          text: loai === "tao_moi" ? "🔑 Tài khoản Sổ trình ký của bạn" : "🔑 Mật khẩu tạm mới – Sổ trình ký" }],
+        type: "Container", style: "good", bleed: true,
+        items: [{
+          type: "ColumnSet",
+          columns: [
+            { type: "Column", width: "stretch", verticalContentAlignment: "Center", items: [
+              { type: "TextBlock", text: moi ? "Tài khoản mới" : "Cấp lại mật khẩu", weight: "Bolder", size: "Medium", color: "Good", wrap: true },
+              { type: "TextBlock", text: "Sổ trình ký", isSubtle: true, spacing: "None", wrap: true },
+            ] },
+            { type: "Column", width: "auto", verticalContentAlignment: "Center", items: [
+              { type: "TextBlock", text: "🔒", size: "Large" },
+            ] },
+          ],
+        }],
       },
-      { type: "TextBlock", wrap: true, text: `Chào ${ho_ten},` },
-      {
-        type: "FactSet",
-        facts: [
-          { title: "👤 Tên đăng nhập", value: ten_dang_nhap },
-          { title: "🔒 Mật khẩu tạm", value: mat_khau },
-          { title: "🌐 Trang", value: `[${APP_URL}](${APP_URL})` },
-        ],
-      },
-      { type: "TextBlock", wrap: true, isSubtle: true, size: "Small",
-        text: "Lần đầu đăng nhập bạn phải đổi mật khẩu. Không chuyển tin này cho người khác." },
+      { type: "TextBlock", separator: true, spacing: "Medium", wrap: true,
+        text: `Chào **${ho_ten}**, tài khoản của bạn vừa được ${moi ? "tạo" : "cấp lại mật khẩu"}.` },
+      { type: "Container", spacing: "Medium", items: [
+        dong("Tên đăng nhập", [{ type: "TextBlock", text: ten_dang_nhap, wrap: true }]),
+        dong("Mật khẩu tạm", [
+          { type: "TextBlock", id: "mkAn", text: "••••••••••", wrap: true },
+          { type: "TextBlock", id: "mkHien", text: mat_khau, isVisible: false, wrap: true, fontType: "Monospace" },
+        ]),
+      ] },
+      { type: "TextBlock", text: "Các bước tiếp theo", weight: "Bolder", spacing: "Large", wrap: true },
+      buoc(1, "Mở trang, đăng nhập bằng tên đăng nhập và mật khẩu tạm."),
+      buoc(2, "Đặt mật khẩu mới (bắt buộc ở lần đầu)."),
+      buoc(3, "Dùng máy chung thì bấm **Đăng xuất** khi xong."),
+      { type: "TextBlock", separator: true, spacing: "Medium", size: "Small", isSubtle: true, wrap: true,
+        text: "Quên mật khẩu: liên hệ Trợ lý Tổng Giám đốc." },
+    ],
+    actions: [
+      { type: "Action.ToggleVisibility", title: "Hiện / ẩn mật khẩu", targetElements: ["mkAn", "mkHien"] },
+      { type: "Action.OpenUrl", title: "Mở Sổ trình ký", url: APP_URL, style: "positive" },
     ],
   };
 }
