@@ -34,7 +34,11 @@
     })();
   </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
-  <link rel="stylesheet" href="so_trinh_ky.css?v=7.7">
+  <!-- v8.0: font tên trang (Be Vietnam Pro – font nhận diện công ty, đủ dấu tiếng Việt) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@600;700&subset=vietnamese&display=swap">
+  <link rel="stylesheet" href="so_trinh_ky.css?v=8.0">
   <!-- v7.5: icon trang -->
   <link rel="icon" href="01.HinhAnh/icon/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="01.HinhAnh/icon/favicon.ico" sizes="any">
@@ -42,6 +46,8 @@
   <link rel="manifest" href="01.HinhAnh/icon/site.webmanifest">
   <meta name="theme-color" content="#119303">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- v7.8: gói Thống kê truy cập (đặt file cạnh index.html) -->
+  <script src="access-stats.js?v=1.0"></script>
 </head>
 
 <body>
@@ -77,6 +83,9 @@
         class="ti ti-settings"></i>Cấu hình &amp; Ngày nghỉ</div>
     <div class="nav-tab" id="tab-users-nav" onclick="showTab('tab-users',this)" style="display:none"><i
         class="ti ti-users"></i>Người dùng</div>
+    <!-- v7.8: Thống kê truy cập – chỉ Trợ lý TGĐ -->
+    <div class="nav-tab" id="tab-access-nav" onclick="showTab('tab-access',this)" style="display:none"><i
+        class="ti ti-chart-bar"></i>Truy cập</div>
   </div>
 
   <div class="main">
@@ -109,6 +118,7 @@
             <option value="done">Hoàn thành</option>
             <option value="rejected">Từ chối</option>
             <option value="chua_nhan">Đã ký, chưa có người nhận</option>
+            <option value="chua_xn">Đã ký, chưa xác nhận nhận</option>
           </select>
           <span id="filterCount" style="font-size:12px;color:var(--text3)"></span>
         </div>
@@ -315,6 +325,26 @@
         Khóa tài khoản: người đó bị đăng xuất khỏi mọi máy và không đăng nhập được nữa; hồ sơ cũ giữ nguyên.</div>
     </div>
 
+    <!-- v7.8: Thống kê truy cập (gói access-stats). Chỉ Trợ lý TGĐ; database cũng chặn người khác. -->
+    <div id="tab-access" class="tab-content">
+      <div class="acc-scroll">
+        <div class="cfg-info"><i class="ti ti-info-circle" style="font-size:13px;flex-shrink:0;margin-top:1px"></i>
+          <div>Chỉ <b>Trợ lý TGĐ</b> thấy tab này. Mỗi lần đăng nhập hoặc mở app tính 1 lượt; mở lại trong 30 phút không tính thêm.
+          Số liệu có từ ngày cài bản 7.8, trước đó không có lịch sử. “Chưa kích hoạt” = tài khoản chưa đổi mật khẩu tạm; tài khoản đã khóa không hiện.</div></div>
+        <div id="accStats"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- v8.0: Trang xác nhận đã nhận hồ sơ (mở từ nút trên thẻ Teams, không cần đăng nhập) -->
+  <div class="login-bg" id="xnScreen" style="display:none">
+    <div class="login-box xn-box" role="status" aria-live="polite">
+      <img src="01.HinhAnh/Logo DTR 2024.png" alt="Logo" class="login-logo">
+      <h1>Đăng ký hồ sơ trình ký và đóng dấu</h1>
+      <div id="xnBody" class="xn-body"><div class="xn-ico xn-wait"><i class="ti ti-loader-2"></i></div><h2>Đang ghi nhận…</h2></div>
+      <button type="button" class="btn login-btn" onclick="leaveXacNhan()"><i class="ti ti-layout-list"></i>Mở Sổ trình ký</button>
+    </div>
   </div>
 
   <!-- v6: Màn hình đăng nhập -->
@@ -475,6 +505,7 @@
                   <input type="text" class="field" id="f_nguoinhan" placeholder="Gõ tên hoặc chọn từ danh sách nhân viên..." autocomplete="off">
                   <div id="nguoinhanList" class="autocomplete-list"></div>
                 </div>
+                <div class="nhan-hint" id="f_nhanHint"></div>
               </div>
               <div class="form-group">
                 <label>Ghi chú / Yêu cầu</label>
@@ -997,22 +1028,19 @@
     //    Trợ lý TGĐ xem lại, sửa rồi bấm Phát hành. Không cần sửa nội dung trong code nếu soạn trên app.
     //  Cần chạy db/v7.6_thong_bao_tinh_nang.sql một lần.
     // ════════════════════════════════════════════════════════
-    const APP_VERSION = '7.7', APP_DATE = '27/11/2026';
-    const WN_SUB = 'Tên mới, biểu tượng mới và vài chỉnh sửa cho gọn mắt.';
+    const APP_VERSION = '8.0', APP_DATE = '03/12/2026';
+    const WN_SUB = 'Xác nhận đã nhận hồ sơ ngay từ tin Teams.';
     // doi: ai thấy mục này – tat_ca (mặc định) | tro_ly | tro_ly_tgd | dong_dau; tag: nhãn nhỏ sau tiêu đề
     const WHATS_NEW = [
-      { icon: 'ti-sparkles', c: 'c3', title: 'Tên mới: Đăng ký hồ sơ trình ký và đóng dấu',
-        text: 'Tên trên thanh tiêu đề và trên tab trình duyệt nay gồm cả đóng dấu.' },
-      { icon: 'ti-file-check', c: 'c2', title: 'Biểu tượng mới',
-        text: 'Hồ sơ, cây bút và con mộc. Ai đã thêm ra màn hình điện thoại thì xóa và thêm lại để thấy biểu tượng mới.' },
-      { icon: 'ti-sparkles', c: 'c3', title: 'Giao diện màu xanh lá công ty',
-        text: 'Nút chính, tab đang chọn, tiêu đề chuyển sang xanh lá Duy Tân. Đang xử lý vẫn giữ xanh dương cho dễ phân biệt.' },
-      { icon: 'ti-layout-navbar', c: 'c4', title: 'Theme tối gọn hơn',
-        text: 'Logo nằm thẳng trên nền tối, không còn tấm nền sáng.' },
-      { icon: 'ti-settings', c: 'c1', title: 'Danh sách Lãnh đạo nằm ngay dưới quy tắc thời gian trả', doi: 'tro_ly_tgd',
-        text: 'Tab Cấu hình & Ngày nghỉ: mở tab là thấy, không phải cuộn xuống.' },
-      { icon: 'ti-users', c: 'c1', title: 'Lọc người dùng theo đúng trạng thái', doi: 'tro_ly',
-        text: 'Tab Người dùng: Hoạt động, Chờ đổi MK, Đã khóa, Chỉ trợ lý, kèm số lượng.' },
+      { icon: 'ti-circle-check', c: 'c2', title: 'Nút “Đã nhận hồ sơ” trên tin Teams',
+        text: 'Hồ sơ được ký xong, tin Teams có nút Đã nhận hồ sơ. Nhận bản cứng rồi bấm nút, không cần đăng nhập. Bấm một lần là đủ.' },
+      { icon: 'ti-users', c: 'c3', title: 'Người khác nhận giúp hồ sơ',
+        text: 'Ai nhận giúp bạn thì cả bạn và người đó đều có tin Teams kèm nút. Một trong hai người bấm là xong.' },
+      { icon: 'ti-bell', c: 'c4', title: 'Nhắc thứ Sáu 14:00',
+        text: 'Còn hồ sơ đã ký chưa xác nhận thì thứ Sáu có 1 tin Teams liệt kê để bấm.' },
+      { icon: 'ti-filter', c: 'c1', title: 'Lọc “Chưa xác nhận nhận” và chọn người nhận theo danh sách', doi: 'tro_ly',
+        text: 'Thẻ và bộ lọc mới cho hồ sơ đã ký chưa ai xác nhận. Ô Người nhận HS: chọn trong danh sách để hệ thống nhắn Teams cho người nhận; gõ tên tự do thì không nhắn, dùng nút Đánh dấu đã nhận.' },
+      { icon: 'ti-typography', c: 'c2', title: 'Font mới cho tên trang', text: 'Tên trang dùng font Be Vietnam Pro, hiện giống nhau trên máy tính và điện thoại.' },
     ];
     const WN_DOI = {
       tat_ca:     ['Tất cả', () => true],
@@ -1022,7 +1050,7 @@
     };
     const WN_ICONS = [['ti-sparkles', 'Mới'], ['ti-book-2', 'Hướng dẫn'], ['ti-file-check', 'Hồ sơ'], ['ti-rubber-stamp', 'Đóng dấu'],
       ['ti-user-question', 'Người nhận'], ['ti-alert-circle', 'Lưu ý'], ['ti-bell', 'Thông báo'], ['ti-users', 'Người dùng'],
-      ['ti-settings', 'Cấu hình'], ['ti-device-mobile', 'Điện thoại'], ['ti-layout-navbar', 'Giao diện'], ['ti-message-circle', 'Teams']];
+      ['ti-settings', 'Cấu hình'], ['ti-chart-bar', 'Thống kê'], ['ti-device-mobile', 'Điện thoại'], ['ti-layout-navbar', 'Giao diện'], ['ti-message-circle', 'Teams']];
     const WN_COLORS = [['c2', 'Xanh dương'], ['c3', 'Xanh lá'], ['c1', 'Cam'], ['c4', 'Tím']];
     const WN_MAX_HEAD = 120, WN_MAX_SUB = 160, WN_MAX_TITLE = 80, WN_MAX_TEXT = 300;
     const WN_COLS = 'id, phien_ban, tieu_de, trang_thai, noi_dung, duyet_boi, duyet_luc, created_at, created_by, updated_at, updated_by';
@@ -1487,6 +1515,7 @@
       if (id === 'tab-config') renderConfigTab();
       if (id === 'tab-users') loadUsers();
       if (id === 'tab-stamp') loadStamps();
+      if (id === 'tab-access') openAccessStats();
     }
 
     // ════════════════════════════════════════════════════════
@@ -1548,6 +1577,8 @@
       }
       curUser = p;
       booted = true;
+      // v7.8: ghi 1 lượt truy cập (database bỏ qua nếu đã ghi trong 30 phút). Lỗi không ảnh hưởng app.
+      if (window.AccessStats) AccessStats.log(sb);
       document.getElementById('loginScreen').style.display = 'none';
       document.getElementById('userName').textContent = p.ho_ten;
       document.getElementById('userChip').title = p.email;
@@ -1593,6 +1624,10 @@
       document.getElementById('importBtn').style.display = isTgdAsst() ? 'inline-flex' : 'none';
       document.getElementById('tab-config-nav').style.display = isAdmin ? 'flex' : 'none';
       document.getElementById('tab-users-nav').style.display = canManageAcc() ? 'flex' : 'none';
+      document.getElementById('tab-access-nav').style.display = isTgdAsst() ? 'flex' : 'none';   // v7.8
+      if (!isTgdAsst() && document.getElementById('tab-access').classList.contains('active')) {
+        showTab('tab-records', document.querySelector('.nav-tab'));
+      }
       document.getElementById('thLyDoTuChoi').style.display = isAdmin ? '' : 'none';
       if (!isAdmin && document.getElementById('tab-config').classList.contains('active')) {
         showTab('tab-records', document.querySelector('.nav-tab'));
@@ -1675,9 +1710,14 @@
         card('done', 'Hoàn thành', c('done'), 'var(--green)') +
         card('rejected', 'Từ chối', c('rejected'), 'var(--red-text)') +
         // v7.6: hồ sơ đã ký nhưng chưa ghi người nhận lại
-        card('chua_nhan', 'Chưa có người nhận', base.filter(chuaNhan).length, 'var(--violet)');
+        card('chua_nhan', 'Chưa có người nhận', base.filter(chuaNhan).length, 'var(--violet)') +
+        // v8.0: đã ký nhưng người gửi / người nhận giúp chưa bấm "Đã nhận hồ sơ"
+        card('chua_xn', 'Chưa xác nhận nhận', base.filter(chuaXacNhan).length, 'var(--amber-text)');
     }
     const chuaNhan = r => r.status === 'done' && !(r.nguoinhan || '').trim();   // v7.6
+    // v8.0: chỉ hồ sơ Hoàn thành từ khi bật tính năng (có hoan_thanh_at), chưa trình tiếp TGĐ
+    const daTrinhTiep = r => records.some(x => x.goc === r.id);
+    const chuaXacNhan = r => r.status === 'done' && !!r.hoan_thanh_at && !r.xac_nhan_at && !daTrinhTiep(r);
 
     // Bấm thẻ: chỉ lọc danh sách, số trên thẻ giữ nguyên.
     function filterByStatus(status) {
@@ -1692,7 +1732,7 @@
       const st = document.getElementById('filterStatus').value;
       return scopeRecords().filter(r => {
         const mq = !q || ((r.ten || '') + (r.nguoigui || '') + (r.doitac || '') + (r.phong || '') + phongLabel(r.phong)).toLowerCase().includes(q);
-        return mq && (!loai || r.loai === loai) && (!st || (st === 'chua_nhan' ? chuaNhan(r) : r.status === st));
+        return mq && (!loai || r.loai === loai) && (!st || (st === 'chua_nhan' ? chuaNhan(r) : st === 'chua_xn' ? chuaXacNhan(r) : r.status === st));
       });
     }
 
@@ -1703,7 +1743,7 @@
       // giữ viền thẻ đang lọc đúng với ô "Tất cả trạng thái"
       const st = document.getElementById('filterStatus').value;
       document.querySelectorAll('#statsBar .stat').forEach((el, i) =>
-        el.classList.toggle('on', ['', 'pending', 'processing', 'done', 'rejected', 'chua_nhan'][i] === st));
+        el.classList.toggle('on', ['', 'pending', 'processing', 'done', 'rejected', 'chua_nhan', 'chua_xn'][i] === st));
       if (!data.length) { tbody.innerHTML = `<tr><td colspan="20"><div class="empty"><i class="ti ti-inbox"></i>Chưa có hồ sơ nào</div></td></tr>`; return; }
       tbody.innerHTML = data.map((r, i) => {
         const utLabel = r.priority === 1 ? 'Cao' : r.priority === 3 ? 'Thấp' : 'Vừa';
@@ -1753,7 +1793,7 @@
               <td class="col-ut"><span class="badge ${utBadge}">${utLabel}</span></td>
               <td>${deadlineCell}</td>
               <td>${r.ngaytra ? `<span class="dk-tra">${fmtDate(r.ngaytra)}<br><small>${dayVN(r.ngaytra)}</small></span>` : '—'}</td><td style="text-align:center">${fmtTime(r.giortra)}</td>
-              <td>${esc(r.nguoinhan) || '—'}</td>
+              <td>${nhanCell(r, can)}</td>
               <td style="max-width:150px;white-space:normal;word-break:break-word;color:var(--text2);font-size:12px">${esc(r.ghichu) || '—'}</td>
               <td><span class="badge ${stBadge}">${stLabel(r.status)}</span></td>
               ${lydoCell}
@@ -1822,7 +1862,6 @@
       if (await updateSupabase(id, data, r.status)) {
         await writeLog({ action: 'ky', entityId: id, label: recLabel(r), changes: diff(r, data) });
         await loadRecords();
-        await sendDoneNotification(r);
         showToast(ldById(r.ld)?.la_tgd ? 'Đã ký hồ sơ' : `Đã ký hồ sơ. Người gửi có thể bấm "Trình tiếp ${tgd()?.ten_ngan || 'TGĐ'}" nếu cần`);
       }
     }
@@ -1856,50 +1895,11 @@
         await writeLog({ action: 'tu_choi', entityId: id, label: recLabel(r), changes: diff(r, data), note: reason });
         await loadRecords();
         showToast('Đã từ chối hồ sơ');
-        await sendRejectNotification({ ...r, lydotuchoi: reason });
       }
     }
 
-    // Gửi thông báo hồ sơ bị từ chối tới người trình ký (giữ nguyên bản cũ)
-    async function sendRejectNotification(record) {
-      const SUPABASE_FUNCTION_URL = "https://uujkzjoaxkndkpendiej.supabase.co/functions/v1/notify-teams";
-      const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV1amt6am9heGtuZGtwZW5kaWVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE1ODk4MzcsImV4cCI6MjA5NzE2NTgzN30.DdYnnQuZYQcF4E11Z1J7Im-aOFPD0G7KAVO3PrmDXSI";
-
-      const email = record.email;
-      if (!email) {
-        console.log("Không tìm thấy email người gửi để gửi thông báo từ chối");
-        return;
-      }
-
-      try {
-        const response = await fetch(SUPABASE_FUNCTION_URL, {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: email,
-            ten_ho_so: record.ten,
-            nguoi_nhan: record.nguoigui,
-            phong_ban: record.phong,
-            ngay_gui: record.ngaygui,
-            trang_thai: "rejected",
-            ly_do_tu_choi: record.lydotuchoi || "",
-            ghichu: record.ghichu || "",                              // v5.6: thẻ từ chối có thêm Ghi chú
-            trinh_den: ldById(record.ld)?.ten || "",                  // v5.6: Trình ký đến
-            trinh_den_ngan: ldById(record.ld)?.ten_ngan || "",        // v5.6: "PTGĐ KD đã ký" trên dòng tiêu đề
-          }),
-        });
-
-        const result = await response.json();
-        if (!result.success) {
-          console.error("Gửi thông báo từ chối thất bại:", result.error);
-        }
-      } catch (err) {
-        console.error("Lỗi gọi notify-teams (từ chối):", err);
-      }
-    }
+    // v7.9: thông báo Teams (hoàn thành / từ chối) do database tự gửi khi trạng thái đổi
+    //   (trigger stk_records_notify_teams + pg_net, xem db/v7.9_teams_pg_net.sql). App không gọi gì thêm.
 
     document.getElementById('rejectModal').addEventListener('click', function (e) {
       if (e.target === this) closeRejectModal();
@@ -1907,45 +1907,6 @@
 
     function getEmployeeEmailByName(name) {
       return findEmployeeByName(name)?.email;
-    }
-
-    // Gửi thông báo hoàn thành (giữ nguyên bản cũ)
-    async function sendDoneNotification(record) {
-      const SUPABASE_FUNCTION_URL = "https://uujkzjoaxkndkpendiej.supabase.co/functions/v1/notify-teams";
-      const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV1amt6am9heGtuZGtwZW5kaWVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE1ODk4MzcsImV4cCI6MjA5NzE2NTgzN30.DdYnnQuZYQcF4E11Z1J7Im-aOFPD0G7KAVO3PrmDXSI";
-
-      const email = record.email;
-      if (!email) {
-        console.log("Không tìm thấy email người gửi");
-        return;
-      }
-
-      try {
-        const response = await fetch(SUPABASE_FUNCTION_URL, {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: email,
-            ten_ho_so: record.ten,
-            nguoi_nhan: record.nguoigui,
-            phong_ban: record.phong,
-            ngay_gui: record.ngaygui,
-            ghichu: record.ghichu || "",
-            trinh_den: ldById(record.ld)?.ten || "",                  // v5.6: Trình ký đến
-            trinh_den_ngan: ldById(record.ld)?.ten_ngan || "",        // v5.6: "PTGĐ KD đã ký" trên dòng tiêu đề
-          }),
-        });
-
-        const result = await response.json();
-        if (!result.success) {
-          console.error("Gửi thông báo Teams thất bại:", result.error);
-        }
-      } catch (err) {
-        console.error("Lỗi gọi notify-teams:", err);
-      }
     }
 
     // ════════════════════════════════════════════════════════
@@ -2343,6 +2304,7 @@
       tao: 'Đăng ký', sua: 'Sửa', nhan: 'Nhận HS', ky: 'Đã ký', tu_choi: 'Từ chối', xoa: 'Xóa',
       khoi_phuc: 'Khôi phục', trinh_tiep: 'Trình tiếp TGĐ', doi_han_tra: 'Đổi hạn trả', doi_mat_khau: 'Đổi mật khẩu',
       chuyen_dong_dau: 'Chuyển đóng dấu', dong_dau: 'Đã đóng dấu',
+      xac_nhan_nhan: 'Xác nhận đã nhận', danh_dau_da_nhan: 'Đánh dấu đã nhận',   // v8.0
     };
 
     async function openHistory(id, entity) {
@@ -2498,6 +2460,8 @@
       document.getElementById('f_ngaytra').value = r.ngaytra || '';
       document.getElementById('f_giortra').value = r.giortra ? r.giortra.slice(0, 5) : '';
       document.getElementById('f_nguoinhan').value = r.nguoinhan || '';
+      nhanPick = r.nhan_email ? { name: r.nguoinhan, email: r.nhan_email } : null;   // v8.0
+      nhanEditRec = r; setNhanHint();
       document.getElementById('f_ghichu').value = r.ghichu || '';
       document.getElementById('employeeInput').value = r.nguoigui || '';
       selectedEmployee = findEmployeeByName(r.nguoigui) || { fullname: r.nguoigui, email: r.email || '' };
@@ -2552,6 +2516,7 @@
           if (el) el.value = '';
         });
       document.getElementById('f_sl').value = 1;
+      nhanPick = null; nhanEditRec = null; setNhanHint();   // v8.0
       document.getElementById('f_phongHint').style.display = 'none';
       setPhong('');
       document.getElementById('f_uutien').innerHTML = priorityOptions(null, 2);
@@ -2587,6 +2552,8 @@
         nguoinhan: data.nguoinhan || '',
         ghichu: data.ghichu || '',
         lanh_dao_id: data.ld,
+        // v8.0: email người nhận khi chọn từ danh sách (database tự tìm theo tên nếu không có)
+        ...(data.nhan_email !== undefined ? { nhan_email: data.nhan_email || null } : {}),
       };
     }
 
@@ -2759,6 +2726,13 @@
 
         nguoinhan: r.nguoinhan || '',
         ghichu: r.ghichu || '',
+        // v8.0: xác nhận đã nhận hồ sơ
+        nhan_email: r.nhan_email || '',
+        hoan_thanh_at: r.hoan_thanh_at || null,
+        xac_nhan_at: r.xac_nhan_at || null,
+        xac_nhan_ten: r.xac_nhan_ten || '',
+        xac_nhan_email: r.xac_nhan_email || '',
+        xac_nhan_qua: r.xac_nhan_qua || '',
 
         status: r.status || 'pending',
         lydotuchoi: r.lydotuchoi || '',
@@ -2862,6 +2836,7 @@
         ngaytra: isAdmin ? document.getElementById('f_ngaytra').value : keep('ngaytra'),
         giortra: isAdmin ? document.getElementById('f_giortra').value : keep('giortra'),
         nguoinhan: isAdmin ? nguoiNhanVal : keep('nguoinhan'),
+        ...(isAdmin ? { nhan_email: (nguoiNhanVal && nhanPick && nhanPick.name === nguoiNhanVal) ? nhanPick.email : null } : {}),
         ghichu: isAdmin ? document.getElementById('f_ghichu').value.trim() : keep('ghichu'),
       };
 
@@ -2891,9 +2866,6 @@
           await writeLog({ action: 'sua', entityId: id, label: recLabel(prev), changes: diff(prev, data) });
           await loadRecords();
           showToast('✅ Cập nhật hồ sơ thành công');
-          if (data.status === 'done' && prevStatus !== 'done') {
-            await sendDoneNotification(data);
-          }
         }
 
       } else {
@@ -3228,6 +3200,7 @@
       if (error) { showToast('❌ Không đọc được danh sách người dùng: ' + error.message); return; }
       users = data;
       renderUsers();
+      if (accStats) accStats.setUsers(accUsers());   // v7.8
       if (document.getElementById('tab-config').classList.contains('active')) renderLeaders();
     }
 
@@ -3278,6 +3251,37 @@
           <td class="col-act"><div class="acts">${a}</div></td>
         </tr>`;
       }).join('');
+    }
+
+    // ════════════════════════════════════════════════════════
+    //  v7.8: Thống kê truy cập (gói access-stats.js + db/v7.8_thong_ke_truy_cap.sql)
+    //  Người = nguoi_dung chưa khóa; nhóm = phòng ban (employees.department theo email).
+    // ════════════════════════════════════════════════════════
+    let accStats = null;
+    const ACC_NO_DEPT = '(Chưa có phòng ban)';
+    function accUsers() {
+      return users.filter(u => !u.deleted_at).map(u => ({
+        id: u.id, name: u.ho_ten || u.ten_dang_nhap, group: userDept(u) || ACC_NO_DEPT,
+        status: u.phai_doi_mat_khau ? 'invited' : 'active' }));
+    }
+    function accGroups(list) {
+      const g = {};
+      [...new Set(list.map(u => u.group))].sort((a, b) => a === ACC_NO_DEPT ? 1 : b === ACC_NO_DEPT ? -1 : a.localeCompare(b, 'vi'))
+        .forEach(k => { g[k] = k; });
+      return g;
+    }
+    async function openAccessStats() {
+      if (!isTgdAsst()) return;
+      if (!window.AccessStats) { document.getElementById('accStats').innerHTML = '<p style="color:var(--danger)">Chưa tải được access-stats.js. Kiểm tra file đã đưa lên GitHub cạnh index.html chưa.</p>'; return; }
+      if (!users.length) await loadUsers();
+      const list = accUsers();
+      if (!accStats) {
+        accStats = AccessStats.mount('#accStats', { sb, users: list, groups: accGroups(list), groupTitle: 'Theo phòng ban', inactiveDays: 14 });
+      } else {
+        accStats.o.groups = accGroups(list);
+        accStats.setUsers(list);
+        accStats.load();
+      }
     }
 
     function openUserModal(id) {
@@ -3437,7 +3441,7 @@
 
     // Tạo hàng loạt từ bảng employees (chỉ người chưa có tài khoản), mỗi người 1 mật khẩu ngẫu nhiên
     let bulkCandidates = [];
-    const sleep = ms => new Promise(r => setTimeout(r, ms));   // giãn nhịp gửi email (Resend giới hạn số lần / giây)
+    const sleep = ms => new Promise(r => setTimeout(r, ms));   // giãn nhịp nhắn Teams khi tạo hàng loạt (Workflow giới hạn tần suất)
 
     // v6.8: 2 chế độ – 'new' (tạo tài khoản cho người chưa có) | 'resend' (cấp lại MK + nhắn Teams cho tài khoản chưa đổi MK)
     let bulkMode = 'new';
@@ -3475,7 +3479,7 @@
           .order('at', { ascending: false }).range(from, from + 999);
         if (error) { console.warn('audit_log:', error.message); return; }
         for (const l of data) {
-          const ok = l.action === 'gui_mat_khau_teams' ? !/lỗi|chưa cấu hình/i.test(l.note || '') : /Đã gửi qua Teams/.test(l.note || '');
+          const ok = l.action === 'gui_mat_khau_teams' ? !/lỗi|chưa cấu hình|chưa có link|đang tắt|không đọc được/i.test(l.note || '') : /Đã gửi qua Teams/.test(l.note || '');
           if (ok && !teamsSent[l.entity_id]) teamsSent[l.entity_id] = l.at;
         }
         if (data.length < 1000) return;
@@ -3753,6 +3757,7 @@
           ${row('Dự kiến trả', r.ngaydk ? `<span class="${isOverdue ? 'overdue' : ''}">${dt(r.ngaydk)}${isOverdue ? ' ⚠ quá hạn' : ''}</span>` : '—')}
           ${row('Trả hồ sơ', dt(r.ngaytra, r.giortra))}
           ${row('Người nhận HS', esc(r.nguoinhan) || '—')}
+          ${r.status === 'done' && (r.hoan_thanh_at || r.xac_nhan_at) ? row('Xác nhận đã nhận', xacNhanText(r)) : ''}
           ${row('Ghi chú / Yêu cầu', esc(r.ghichu) || '—')}
           ${r.status === 'rejected' && isAdmin ? row('Lý do từ chối', `<span style="color:var(--red-text)">${esc(r.lydotuchoi) || '—'}</span>`) : ''}
           ${row('Người tạo', esc(r.created_by || '—') + (r.created_at ? ' · ' + new Date(r.created_at).toLocaleString('vi-VN') : ''))}
@@ -3775,12 +3780,100 @@
     // ════════════════════════════════════════════════════════
     //  Excel
     // ════════════════════════════════════════════════════════
+    // ════════════════════════════════════════════════════════
+    //  v8.0: Xác nhận đã nhận hồ sơ (db/v8.0_xac_nhan_nhan_ho_so.sql)
+    // ════════════════════════════════════════════════════════
+    let nhanPick = null;      // { name, email } khi chọn Người nhận HS từ danh sách nhân viên
+    let nhanEditRec = null;   // hồ sơ đang sửa (để hiện gợi ý đúng trường hợp)
+    const fmtDT = s => { if (!s) return ''; const d = new Date(s), p = n => String(n).padStart(2, '0');
+      return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+
+    function setNhanHint() {
+      const el = document.getElementById('f_nhanHint'); if (!el) return;
+      const v = document.getElementById('f_nguoinhan').value.trim(), r = nhanEditRec;
+      el.className = 'nhan-hint';
+      if (!v || !isAdmin) { el.textContent = ''; return; }
+      if (r?.xac_nhan_at) { el.textContent = 'Hồ sơ đã được xác nhận nhận: chỉ ghi tên, không gửi tin.'; return; }
+      if (nhanPick) { el.innerHTML = `<i class="ti ti-brand-teams"></i> ${esc(nhanPick.email)}: hồ sơ đã ký thì nhắn Teams cho người này xác nhận.`; return; }
+      el.classList.add('warn');
+      el.innerHTML = '<i class="ti ti-alert-triangle"></i> Không chọn từ danh sách: nếu tên khớp đúng 1 nhân viên thì vẫn nhắn được, không thì Trợ lý tự đánh dấu đã nhận.';
+    }
+
+    // Ô "Người nhận HS" trong bảng
+    function nhanCell(r, can) {
+      const name = esc(r.nguoinhan);
+      if (r.status !== 'done') return name || '—';
+      const giup = r.nguoinhan && r.nhan_email && r.email && r.nhan_email.toLowerCase() !== r.email.toLowerCase();
+      let tag = '';
+      if (r.xac_nhan_at) {
+        tag = `<span class="xn-tag ok" title="${esc(xacNhanTitle(r))}"><i class="ti ti-check"></i>Đã nhận · ${fmtDT(r.xac_nhan_at)}</span>`;
+      } else if (chuaXacNhan(r)) {
+        if (r.nguoinhan && !r.nhan_email) {
+          tag = `<span class="xn-tag noe" title="Người nhận không có email: không nhắn Teams được">Không có email</span>`
+              + (isAdmin && can ? `<button class="xn-mark" onclick="event.stopPropagation();markReceived(${r.id})">Đánh dấu đã nhận</button>` : '');
+        } else {
+          tag = `<span class="xn-tag wait" title="Chờ ${esc(giup ? r.nguoinhan + ' hoặc ' + r.nguoigui : r.nguoigui)} bấm “Đã nhận hồ sơ” trên Teams">Chưa xác nhận</span>`;
+        }
+      }
+      return `<div class="xn-cell">${name ? name + (giup ? ' <span class="xn-giup">(nhận giúp)</span>' : '') : '—'}${tag}</div>`;
+    }
+    function xacNhanTitle(r) {
+      return r.xac_nhan_qua === 'tro_ly' ? `Trợ lý ${r.xac_nhan_ten} đánh dấu đã nhận` : `${r.xac_nhan_ten} xác nhận qua Teams (${r.xac_nhan_email})`;
+    }
+    function xacNhanText(r) {
+      if (r.xac_nhan_at) return `<span style="color:var(--green)"><i class="ti ti-check"></i> ${new Date(r.xac_nhan_at).toLocaleString('vi-VN')}</span> · ${esc(xacNhanTitle(r))}`;
+      if (daTrinhTiep(r)) return '<span style="color:var(--text3)">Không cần: đã trình tiếp TGĐ</span>';
+      if (r.nguoinhan && !r.nhan_email) return '<span style="color:var(--amber-text)">Chưa xác nhận · người nhận không có email</span>';
+      return '<span style="color:var(--amber-text)">Chưa xác nhận</span>';
+    }
+
+    async function markReceived(id) {
+      const r = records.find(x => x.id === id);
+      if (!r) return;
+      openConfirmModal(`Đánh dấu ${r.nguoinhan || 'người nhận'} đã nhận hồ sơ #${id} "${r.ten}"? Chỉ bấm khi chắc chắn hồ sơ đã tới tay người nhận.`, async () => {
+        const { data, error } = await sb.rpc('fn_danh_dau_da_nhan', { p_id: id });
+        if (error) { showToast('❌ ' + error.message); return; }
+        showToast(data?.kq === 'da_xac_nhan' ? `Hồ sơ đã được ${data.xac_nhan_ten} xác nhận trước đó` : '✅ Đã đánh dấu đã nhận');
+        await loadRecords();
+      }, false, 'Đánh dấu đã nhận');
+    }
+
+    // Trang mở từ nút "Đã nhận hồ sơ" trên Teams: ?xn=<id>&e=<email>&s=<chữ ký>
+    async function showXacNhan() {
+      document.getElementById('xnScreen').style.display = 'flex';
+      const q = new URLSearchParams(location.search), body = document.getElementById('xnBody');
+      const ico = (cls, i) => `<div class="xn-ico ${cls}"><i class="ti ${i}"></i></div>`;
+      const info = (d, extra) => `<dl class="xn-dl"><dt>Hồ sơ</dt><dd>${esc(d.ten_ho_so)}</dd><dt>Người gửi</dt><dd>${esc(d.nguoi_gui)}</dd>`
+        + (d.trinh_den ? `<dt>Trình đến</dt><dd>${esc(d.trinh_den)} đã ký${d.ngay_ky ? ' · ' + esc(d.ngay_ky) : ''}</dd>` : '') + (extra || '') + '</dl>';
+      let d;
+      try {
+        const res = await sb.rpc('fn_xac_nhan_nhan_ho_so', { p_id: Number(q.get('xn')), p_email: q.get('e') || '', p_sig: q.get('s') || '' });
+        if (res.error) throw res.error;
+        d = res.data || {};
+      } catch (e) {
+        body.innerHTML = ico('xn-err', 'ti-wifi-off') + '<h2>Chưa ghi nhận được</h2><p>Không kết nối được máy chủ. Kiểm tra mạng rồi bấm lại nút trên Teams.</p>';
+        return;
+      }
+      const ai = d.xac_nhan_ten ? `<dt>Xác nhận bởi</dt><dd>${esc(d.xac_nhan_ten)}${d.xac_nhan_qua === 'tro_ly' ? ' (Trợ lý)' : ''}</dd><dt>Lúc</dt><dd>${esc(d.xac_nhan_luc)}</dd>` : '';
+      const view = {
+        ok:           [ico('xn-ok', 'ti-check'), 'Đã ghi nhận bạn đã nhận hồ sơ', 'Trợ lý sẽ thấy dấu “Đã nhận” trên sổ. Bạn có thể đóng trang này.', info(d, ai)],
+        da_xac_nhan:  [ico('xn-info', 'ti-info-circle'), 'Hồ sơ này đã được xác nhận trước đó', 'Không cần bấm lại. Thông tin xác nhận giữ nguyên như lần đầu.', info(d, ai)],
+        chua_ky:      [ico('xn-info', 'ti-info-circle'), 'Hồ sơ đang được xử lý lại', 'Hồ sơ đã chuyển về chưa ký. Khi ký xong bạn sẽ nhận tin Teams mới.', info(d)],
+        trinh_tiep:   [ico('xn-info', 'ti-info-circle'), 'Hồ sơ đã trình tiếp Tổng Giám đốc', 'Lượt này không cần xác nhận. Bạn sẽ nhận tin Teams khi Tổng Giám đốc ký.', info(d)],
+        het_hieu_luc: [ico('xn-err', 'ti-alert-triangle'), 'Nút này không còn dùng được', `Người nhận hồ sơ đã đổi${d.nguoi_nhan ? ' sang ' + esc(d.nguoi_nhan) : ''}. Hỏi Trợ lý nếu bạn đang giữ hồ sơ.`, info(d)],
+        khong_tim_thay: [ico('xn-err', 'ti-alert-triangle'), 'Không tìm thấy hồ sơ', 'Hồ sơ có thể đã bị xóa. Liên hệ Trợ lý Tổng Giám đốc.', ''],
+        loi_link:     [ico('xn-err', 'ti-alert-triangle'), 'Link không dùng được', 'Link xác nhận bị sửa hoặc không đầy đủ. Mở lại nút “Đã nhận hồ sơ” trong tin Teams, hoặc báo Trợ lý Tổng Giám đốc.', ''],
+      }[d.kq] || [ico('xn-err', 'ti-alert-triangle'), 'Chưa ghi nhận được', 'Có lỗi không mong muốn. Báo Trợ lý Tổng Giám đốc.', ''];
+      body.innerHTML = `${view[0]}<h2>${view[1]}</h2><p>${view[2]}</p>${view[3]}`;
+    }
+    function leaveXacNhan() { location.replace(location.pathname); }
+
     function exportExcel() {
       if (!isAdmin) { showToast('Chỉ Trợ lý mới có quyền xuất Excel'); return; }
       if (typeof XLSX === 'undefined') { showToast('Thư viện xuất Excel chưa tải xong, vui lòng thử lại sau giây lát.'); return; }
       try {
-        // 18 cột cũ giữ nguyên, thêm 2 cột cuối: Trình đến, Trình tiếp từ
-        const header = ['STT', 'Thứ', 'Giờ nhận HS', 'Ngày gửi hồ sơ', 'Loại hồ sơ', 'Tên hồ sơ', 'SL bản cứng', 'Phòng ban', 'Người gửi', 'Đối tác', 'Ưu tiên', 'Ngày DK trả HS', 'Ngày trả hồ sơ', 'Giờ trả hồ sơ', 'Người nhận HS', 'Ghi chú / Yêu cầu', 'Trạng thái', 'Lý do từ chối', 'Trình đến', 'Trình tiếp từ'];
+        // 18 cột cũ giữ nguyên, thêm các cột cuối: Trình đến, Trình tiếp từ, (v8.0) Xác nhận nhận lúc, Người xác nhận
+        const header = ['STT', 'Thứ', 'Giờ nhận HS', 'Ngày gửi hồ sơ', 'Loại hồ sơ', 'Tên hồ sơ', 'SL bản cứng', 'Phòng ban', 'Người gửi', 'Đối tác', 'Ưu tiên', 'Ngày DK trả HS', 'Ngày trả hồ sơ', 'Giờ trả hồ sơ', 'Người nhận HS', 'Ghi chú / Yêu cầu', 'Trạng thái', 'Lý do từ chối', 'Trình đến', 'Trình tiếp từ', 'Xác nhận nhận lúc', 'Người xác nhận'];
         const rows = scopeRecords().map((r, i) => {
           const utLabel = r.priority === 1 ? 'Ưu tiên 1 - Cao' : r.priority === 3 ? 'Ưu tiên 3 - Thấp' : 'Ưu tiên 2 - Trung bình';
           return [
@@ -3803,12 +3896,14 @@
             stLabel(r.status),
             r.status === 'rejected' ? (r.lydotuchoi || '') : '',
             ldById(r.ld)?.ten_ngan || '',
-            r.goc ? '#' + r.goc : ''
+            r.goc ? '#' + r.goc : '',
+            r.xac_nhan_at ? new Date(r.xac_nhan_at).toLocaleString('vi-VN') : '',
+            r.xac_nhan_at ? (r.xac_nhan_ten || '') + (r.xac_nhan_qua === 'tro_ly' ? ' (Trợ lý đánh dấu)' : r.xac_nhan_email ? ' · ' + r.xac_nhan_email : '') : ''
           ];
         });
         const wsData = [header, ...rows];
         const ws = XLSX.utils.aoa_to_sheet(wsData);
-        ws['!cols'] = [6, 10, 12, 14, 14, 32, 12, 14, 18, 22, 22, 16, 14, 12, 18, 28, 14, 28, 14, 14].map(w => ({ wch: w }));
+        ws['!cols'] = [6, 10, 12, 14, 14, 32, 12, 14, 18, 22, 22, 16, 14, 12, 18, 28, 14, 28, 14, 14, 18, 34].map(w => ({ wch: w }));
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'So trinh ky');
         const today = new Date();
@@ -4290,6 +4385,7 @@
 
     // v6: còn phiên đăng nhập trên máy này thì vào thẳng, không thì hiện màn hình đăng nhập
     window.addEventListener('load', async () => {
+      if (new URLSearchParams(location.search).has('xn')) { showXacNhan(); return; }   // v8.0
       const { data: { session: s } } = await sb.auth.getSession();
       if (s) await afterLogin(); else showLogin();
     });
@@ -4371,6 +4467,9 @@
       const inp = document.getElementById('f_nguoinhan'), lst = document.getElementById('nguoinhanList');
       inp.addEventListener('input', function () {
         const q = this.value.toLowerCase().trim();
+        // v8.0: gõ lại thì bỏ email đã chọn; tên khớp đúng 1 nhân viên thì database tự lấy email
+        if (nhanPick && nhanPick.name !== this.value.trim()) nhanPick = null;
+        setNhanHint();
         if (!q) { lst.style.display = 'none'; return; }
         const f = employees.filter(e => e.fullname?.toLowerCase().includes(q)).slice(0, 30);
         lst.innerHTML = f.map(e => `<div class="autocomplete-item" data-id="${esc(e.id)}">
@@ -4383,6 +4482,8 @@
         const emp = it && employees.find(x => String(x.id) === it.dataset.id);
         if (!emp) return;
         inp.value = emp.fullname;
+        nhanPick = emp.email ? { name: emp.fullname, email: String(emp.email).trim().toLowerCase() } : null;   // v8.0
+        setNhanHint();
         lst.style.display = 'none';
       });
       inp.addEventListener('blur', () => setTimeout(() => { lst.style.display = 'none'; }, 150));
